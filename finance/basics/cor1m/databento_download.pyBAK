@@ -1,0 +1,102 @@
+import os
+import requests
+import pandas as pd 
+import matplotlib.pyplot as plt
+import numpy as np
+import databento as db
+import pathlib
+
+basket_ticker_list= ['AAPL','NVDA','AVGO','AMZN','GOOGL','TSLA','JPM','V','DIS','JNJ','UNH','HD','INTC','CSCO','WMT']
+DATABENTO_TOKEN = os.environ.get('DATABENTO_TOKEN')
+client = db.Historical(DATABENTO_TOKEN)
+
+if False:
+    
+    data = client.timeseries.get_range(
+        dataset="XNAS.ITCH",
+        schema="ohlcv-1m",
+        symbols=download_ticker_list,
+        start="2020-01-01T20:00",
+        end="2026-10-09T20:00",
+    )
+    
+    df = data.to_df()
+    df.to_parquet("databento-data-2020-2026-init.parquet")
+    print(f"{len(df):,d} trade(s) for {len(df['instrument_id'].unique()):,d} instrument(s)")
+
+if False:
+    data = client.timeseries.get_range(
+        dataset="XNAS.ITCH",
+        schema="ohlcv-1m",
+        symbols=['SPY'],
+        start="2020-01-01T20:00",
+        end="2026-10-09T20:00",
+    )
+    
+    df = data.to_df()
+    
+    print(f"{len(df):,d} trade(s) for {len(df['instrument_id'].unique()):,d} instrument(s)")
+
+    df.to_parquet("databento-data-2020-2026-SPY.parquet")
+
+if False:
+    data = client.timeseries.get_range(
+        dataset="XNAS.ITCH",
+        schema="ohlcv-1m",
+        symbols=['UVXY'],
+        start="2020-01-01T20:00",
+        end="2026-10-09T20:00",
+    )
+    
+    df = data.to_df()
+    
+    print(f"{len(df):,d} trade(s) for {len(df['instrument_id'].unique()):,d} instrument(s)")
+
+    df.to_parquet("databento-data-2020-2026-UVXY.parquet")
+
+if False:
+    raise ValueError("didnt work")
+
+    # Next, we will submit a batch job
+    new_job = client.batch.submit_job(
+        dataset="XNAS.ITCH",
+        start="2020-01-01T20:00",
+        end="2026-10-09T20:00",
+        symbols=['UVXY.SPOT'],
+        schema="ohlcv-1m",
+        split_duration="day",
+        stype_in="parent",
+    )
+    
+    # Retrieve the new job ID
+    new_job_id: str = new_job["id"]
+    
+    # Now, we have to wait for our batch job to complete
+    while True:
+        job_details = client.batch.get_job_details(new_job_id)
+        if job_details["state"] == "done":
+            break  # Exit the loop to continue
+        time.sleep(1.0)
+    
+    
+    # Once complete, we will download the files
+    downloaded_files = client.batch.download(
+        job_id=new_job_id,
+        output_dir=pathlib.Path.cwd(),
+    )
+    
+    # Finally, we can load the data into a DBNStore for analysis
+    for file in sorted(downloaded_files):
+        if file.name.endswith(".dbn.zst"):
+            data = db.DBNStore.from_file(file)
+            # Convert the data to a pandas.DataFrame
+            df = data.to_df()
+            print(f"{file.name} contains {len(df):,d} records")
+
+if False:
+    df = pd.concat([
+        pd.read_parquet("databento-data-2020-2026-init.parquet"),
+        pd.read_parquet("databento-data-2020-2026-UVXY.parquet"),
+        pd.read_parquet("databento-data-2020-2026-SPY.parquet"),
+    ])
+    df.to_parquet("databento-data-2020-2026.parquet")
