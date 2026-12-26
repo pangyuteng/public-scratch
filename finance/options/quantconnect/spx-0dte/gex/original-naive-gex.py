@@ -18,10 +18,9 @@ class GammaExposureAlgorithm(QCAlgorithm):
         self._spxw = self.add_index_option(self._spx.symbol, "SPXW")
         self._spxw.set_filter(lambda x: x.weeklys_only().strikes(-200, 200).expiration(0, 0))
         
-        self.schedule.On(self.date_rules.every_day(), self.time_rules.after_market_open, self.calculate_gex)
-        self.schedule.On(self.date_rules.every_day(), self.time_rules.after_market_close, self.store_close_price)
-        self.object_open_store_key = f"gex_open_{self.time.strftime('%Y%m%d')}"
-        self.object_close_store_key = f"gex_close_{self.time.strftime('%Y%m%d')}"
+        self.schedule.On(self.date_rules.every_day(), self.time_rules.after_market_open('SPY',0), self.calculate_gex)
+        self.schedule.On(self.date_rules.every_day(), self.time_rules.after_market_close('SPY',0), self.store_close_price)
+        self.datablob = {'open':[],'close':[]}
         
     def OnData(self, data):
         pass
@@ -36,8 +35,7 @@ class GammaExposureAlgorithm(QCAlgorithm):
             'price': float(spot),
         }
         try:
-            success = self.object_store.save(self.object_close_store_key, json.dumps(export_data))
-            self.log(f"{'✓' if success else '✗'} Export: {len(strikes)} strikes")
+            self.datablob['close'].append(export_data)
         except Exception as e:
             self.log(f"Export error: {e}")
 
@@ -105,17 +103,10 @@ class GammaExposureAlgorithm(QCAlgorithm):
                 'price': float(spot),
                 'total_naive_gex': float(total_gex),
             }
-        try:
-            success = self.object_store.save(self.object_open_store_key, json.dumps(export_data))
-            self.log(f"{'✓' if success else '✗'} Export: {len(strikes)} strikes")
-        except Exception as e:
-            self.log(f"Export error: {e}")
-            
-        # Log top 3 GEX strikes
-        top_strikes = sorted(gex_data.items(), key=lambda x: abs(x[1]['total_gex']), reverse=True)[:3]
-        for i, (strike, data) in enumerate(top_strikes):
-            self.log(f"{i+1}. {strike}: ${data['total_gex']:,.0f}")
+            self.datablob['open'].append(export_data)
+
 
     def on_end_of_algorithm(self):
-        self.log(f"Complete. ObjectStore key: {self.object_open_store_key}")
-        self.log(f"Complete. ObjectStore key: {self.object_open_store_key}")
+        object_store_key = "naive-gex-store"
+        success = self.object_store.save(object_store_key, json.dumps(self.datablob))
+        self.log(f"Complete. ObjectStore key: {object_store_key}")
